@@ -244,6 +244,17 @@ main{display:grid;grid-template-rows:clamp(230px,42vh,440px) minmax(0,1fr) auto;
 .prow .x{background:none;border:0;padding:4px 7px;border-radius:6px;font:400 17px/1 var(--sans);color:var(--faint)}
 .prow .x:hover{color:#e7a58f;background:rgba(255,255,255,.05)}
 .saveitem{display:grid;gap:2px}
+.saveitem .foot{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:16px;min-height:24px}
+.saveitem .foot .ptoggle{margin-left:0}
+.saveitem .foot .dot{color:var(--faint);font-size:12px}
+.linkbtn{padding:3px 0;background:none;border:0;font:500 12px var(--sans);color:var(--mute)}
+.linkbtn:hover{color:#e7a58f}
+.saveitem .foot .ask{font:500 12.5px var(--sans);color:var(--soft)}
+.saveitem .foot .ask b{font-weight:600;color:var(--text)}
+.saveitem .foot .ghost.danger,.trashline .ghost.danger{border-color:rgba(207,85,69,.55);color:#f1a091}
+.saveitem .foot .ghost.danger:hover,.trashline .ghost.danger:hover{background:rgba(207,85,69,.12)}
+.trashline{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;font:500 12px var(--sans);color:var(--faint)}
+.saveitem.gone{opacity:.35;pointer-events:none;transition:opacity .3s}
 .ptoggle{justify-self:start;margin-left:16px;padding:3px 0;background:none;border:0;font:500 12px var(--sans);color:var(--mute)}
 .ptoggle:hover{color:var(--amber)}
 .saveitem .points{margin:4px 0 8px 16px;padding-left:10px;border-left:1px solid var(--line2)}
@@ -427,6 +438,8 @@ textarea.field{resize:vertical;min-height:70px;font-size:15.5px;line-height:1.45
 #toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);opacity:0;z-index:40;padding:11px 18px;border-radius:10px;
   background:#2a1a16;border:1px solid rgba(207,85,69,.5);font:500 14px var(--sans);transition:all .3s;pointer-events:none;max-width:90vw}
 #toast.on{opacity:1;transform:translateX(-50%)}
+#toast button{margin-left:14px;padding:3px 10px;border-radius:7px;border:1px solid var(--amber);background:rgba(228,170,90,.14);font:600 12px var(--sans);color:var(--text);pointer-events:auto}
+#toast button:hover{background:rgba(228,170,90,.3)}
 #demo{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center;
   max-width:min(980px,94vw);padding:8px 10px;border-radius:14px;background:rgba(12,10,9,.82);border:1px solid var(--line2);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 #demo[hidden]{display:none}
@@ -1819,6 +1832,13 @@ async function api(path, body) {
   return data;
 }
 function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("on"), 4200); }
+// A message with one button (such as Undo), shown a little longer.
+function toastAction(msg, label, run) {
+  const t = $("#toast"); t.textContent = msg;
+  const b = document.createElement("button"); b.type = "button"; b.textContent = label;
+  b.onclick = () => { t.classList.remove("on"); clearTimeout(t._h); run(); };
+  t.appendChild(b); t.classList.add("on"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("on"), 10000);
+}
 
 let live = null, liveRaw = "", liveFrame = 0;
 function paintLive() { liveFrame = 0; if (live) paintDM(live); }
@@ -2077,7 +2097,7 @@ function fmtWhen(w) {  // "2026-12-05 21:04" -> "today 21:04" or "5 Dec 21:04"
 function pointRows(points, onTitle) {
   return `<div class="points">${points.map(p => `<div class="prow" data-file="${esc(p.file)}">`
     + `<div class="pinfo"><b title="${esc(p.name)}">${esc(p.name)}</b><span>${p.auto ? `<span class="tag">automatic</span>` : ""}turn ${p.turn} · HP ${p.hp}/${p.max_hp} · ${esc(fmtWhen(p.when))}</span></div>`
-    + `<div class="acts"><button class="ghost sm go" type="button">Go back</button>${onTitle ? "" : `<button class="x" type="button" title="Delete this save point" aria-label="Delete this save point">×</button>`}</div>`
+    + `<div class="acts"><button class="ghost sm go" type="button">Go back</button><button class="x" type="button" title="Delete this save point" aria-label="Delete this save point">×</button></div>`
     + `</div>`).join("")}</div>`;
 }
 // Going back or deleting asks once more, right in the row.
@@ -2164,22 +2184,77 @@ function renderHome() {
   let h = "";
   if (!st.ollama) h += `<div class="warn"><p><b>Ollama isn't answering.</b> Open the Ollama app (or run <code>ollama serve</code> in Terminal), then check again.</p><button class="ghost" id="recheck">Check again</button></div>`;
   else if (!st.has_model) h += `<div class="warn"><p><b>The <code>${esc(st.model)}</code> model isn't built yet.</b> In Terminal, from the game folder, run <code>./setup.sh</code>, then check again.</p>${st.models.length ? `<p class="muted">Models you have: ${st.models.map(esc).join(", ")}. Start with <code>python3 dm.py --web --model NAME</code> to use one.</p>` : ""}<button class="ghost" id="recheck">Check again</button></div>`;
-  if (HELLO.saves.length) h += `<h2>Continue a tale</h2><div class="saves">${HELLO.saves.map(s => `<div class="saveitem" data-file="${esc(s.file)}">`
+  if (HELLO.saves.length) h += `<h2>Continue a tale</h2><div class="saves">${HELLO.saves.map(s => {
+    const open = OPEN_POINTS.has(s.file) && s.points && s.points.length;
+    return `<div class="saveitem" data-file="${esc(s.file)}">`
     + `<button class="save" data-file="${esc(s.file)}">${s.picture && Pics.on ? `<img class="thumb" src="${esc(s.picture)}" alt="" loading="lazy">` : ""}<b>${esc(s.name)}</b><span>level ${s.level} ${esc(s.class)}${s.location ? " · " + esc(s.location) : ""}${s.ended ? `<em class="fin${s.ended === "Fallen" ? " dead" : ""}">${esc(s.ended)}</em>` : ""}</span><small>${esc(s.when)}</small></button>`
-    + (s.points && s.points.length ? `<button class="ptoggle" type="button" aria-expanded="false">${pointCount(s.points.length)} ▾</button><div class="pwrap" hidden>${pointRows(s.points, true)}</div>` : "")
-    + `</div>`).join("")}</div>`;
+    + `<div class="foot">${s.points && s.points.length ? `<button class="ptoggle" type="button" aria-expanded="${open ? "true" : "false"}">${pointCount(s.points.length)} ${open ? "▴" : "▾"}</button><span class="dot">·</span>` : ""}`
+    + `<button class="linkbtn del" type="button" title="Delete this adventure">Delete</button></div>`
+    + (s.points && s.points.length ? `<div class="pwrap"${open ? "" : " hidden"}>${pointRows(s.points, true)}</div>` : "")
+    + `</div>`; }).join("")}</div>`;
+  const gone = HELLO.deleted || {};
+  if (gone.count) h += `<div class="trashline" id="trashline"><span>${gone.count} deleted adventure${gone.count === 1 ? "" : "s"} kept in <code>saves/deleted</code>${gone.mb ? ` (${gone.mb} MB)` : ""}</span><span class="dot">·</span><button class="linkbtn" id="emptybtn" type="button">Remove for good</button></div>`;
   h += `<div class="row" style="margin-top:22px;gap:12px"><button class="primary" id="newbtn" style="margin-top:0" ${st.ollama && st.has_model ? "" : "disabled"}>Begin a new tale</button><button class="ghost" id="quitbtn" type="button" title="Close the game">Quit</button></div>`;
   body.innerHTML = h;
   body.querySelectorAll(".ptoggle").forEach(t => t.onclick = () => {
-    const w = t.nextElementSibling, n = t.parentElement.querySelectorAll(".prow").length;
+    const item = t.closest(".saveitem"), w = item.querySelector(".pwrap"), n = item.querySelectorAll(".prow").length;
     w.hidden = !w.hidden; t.setAttribute("aria-expanded", String(!w.hidden));
     t.textContent = `${pointCount(n)} ${w.hidden ? "▾" : "▴"}`;
+    if (w.hidden) OPEN_POINTS.delete(item.dataset.file); else OPEN_POINTS.add(item.dataset.file);
   });
-  body.querySelectorAll(".saveitem").forEach(item => { const w = item.querySelector(".pwrap"); if (w) wirePoints(w, file => goBack(file, item.dataset.file)); });
+  body.querySelectorAll(".saveitem").forEach(item => {
+    const w = item.querySelector(".pwrap"), save = item.dataset.file;
+    if (w) wirePoints(w, file => goBack(file, save), file => dropTitlePoint(save, file));
+    wireDelete(item);
+  });
+  const eb = $("#emptybtn"); if (eb) eb.onclick = askEmpty;
   body.querySelectorAll(".save").forEach(b => b.onclick = async () => { try { const d = await api("/api/load", { file: b.dataset.file }); enterGame(d.state); } catch (e) { toast(e.message); } });
   const nb = $("#newbtn"); if (nb) nb.onclick = openCreate;
   $("#quitbtn").onclick = quitGame;
   const rc = $("#recheck"); if (rc) rc.onclick = boot;
+}
+// Deleting from the title screen. An adventure goes to saves/deleted (with its save points and
+// pictures), so the message after it offers Undo; "Remove for good" empties that folder.
+const OPEN_POINTS = new Set();
+function wireDelete(item) {
+  const foot = item.querySelector(".foot");
+  const s = HELLO.saves.find(x => x.file === item.dataset.file) || {};
+  foot.querySelector(".del").onclick = e => {
+    e.stopPropagation();
+    const extra = [s.points && s.points.length ? pointCount(s.points.length) : "", s.pictures ? `${s.pictures} picture${s.pictures === 1 ? "" : "s"}` : ""].filter(Boolean);
+    foot.innerHTML = `<span class="ask">Delete <b>${esc(s.name || "this adventure")}</b>${extra.length ? ", with its " + extra.join(" and ") : ""}?</span>`
+      + `<button class="ghost sm danger yes" type="button">Delete</button><button class="ghost sm no" type="button">Keep it</button>`;
+    foot.querySelector(".no").onclick = ev => { ev.stopPropagation(); renderHome(); };
+    foot.querySelector(".yes").onclick = ev => { ev.stopPropagation(); deleteAdventure(item, s); };
+    foot.querySelector(".no").focus();
+  };
+}
+async function deleteAdventure(item, s) {
+  item.classList.add("gone");
+  try {
+    const d = await api("/api/delete", { file: item.dataset.file });
+    HELLO.saves = d.saves; HELLO.deleted = d.deleted; OPEN_POINTS.delete(item.dataset.file);
+    showTitle("home"); renderHome();
+    toastAction(`Deleted ${s.name || "the adventure"}.`, "Undo", async () => {
+      try { const r = await api("/api/restore", { undo: d.undo }); HELLO.saves = r.saves; HELLO.deleted = r.deleted; showTitle("home"); renderHome(); toast(`${s.name || "The adventure"} is back.`); }
+      catch (e) { toast(e.message); }
+    });
+  } catch (e) { item.classList.remove("gone"); toast(e.message); }
+}
+async function dropTitlePoint(save, file) {
+  try { const d = await api("/api/point/delete", { save, file }); HELLO.saves = d.saves; renderHome(); toast("Save point deleted."); }
+  catch (e) { toast(e.message); }
+}
+function askEmpty() {
+  const line = $("#trashline"), n = (HELLO.deleted || {}).count || 0;
+  line.innerHTML = `<span class="ask">Remove ${n === 1 ? "the deleted adventure" : `all ${n} deleted adventures`} for good? This can't be undone.</span>`
+    + `<button class="ghost sm danger yes" type="button">Remove for good</button><button class="ghost sm no" type="button">Keep them</button>`;
+  line.querySelector(".no").onclick = () => renderHome();
+  line.querySelector(".yes").onclick = async () => {
+    try { const d = await api("/api/deleted/empty", {}); HELLO.saves = d.saves; HELLO.deleted = d.deleted; renderHome(); toast(d.emptied === 1 ? "Removed for good." : `${d.emptied} adventures removed for good.`); }
+    catch (e) { toast(e.message); }
+  };
+  line.querySelector(".no").focus();
 }
 let pick = { cls: null, world: 0, length: "short", style: "storybook" };
 function openCreate() {
@@ -2353,7 +2428,7 @@ async function quitGame() {
   showTitle("home");
   $("#homebody").innerHTML = `<h2>The game is closed</h2><p class="muted" style="font-size:16px;line-height:1.55">Your adventure is saved. To play again, double-click <b>Play Dungeon Master Artist</b> in the game folder.</p>`;
 }
-$("#leave").onclick = async () => { if (BUSY) return; Voice.stop(); closePanels(); $("#ending").hidden = true; try { const d = await api("/api/leave", {}); HELLO.saves = d.saves; HELLO.state = null; STATE = null; showTitle("home"); renderHome(); } catch (e) { toast(e.message); } };
+$("#leave").onclick = async () => { if (BUSY) return; Voice.stop(); closePanels(); $("#ending").hidden = true; try { const d = await api("/api/leave", {}); HELLO.saves = d.saves; HELLO.deleted = d.deleted; HELLO.state = null; STATE = null; showTitle("home"); renderHome(); } catch (e) { toast(e.message); } };
 $("#reroll").onclick = rerollStats;
 $("#cbegin").onclick = beginNew;
 $("#cback-btn").onclick = () => { showTitle("home"); renderHome(); };

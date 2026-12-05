@@ -372,6 +372,62 @@ class TestEarlyPortraitsAndPlaces(GameBase):
         self.assertTrue(s.g["looks"]["people"]["Wren"].get("ref"))
 
 
+class TestDeleting(GameBase):
+    def make_adventure(self, name="Wren"):
+        self.new_game(name=name)
+        self.turn("begin")
+        s = self.settle()
+        s.save_point("Before the inn")
+        path = s.path
+        self.app.session = None
+        return path
+
+    def test_delete_and_bring_back(self):
+        path = self.make_adventure()
+        pics = path.parent / "pictures" / path.stem
+        self.assertTrue(path.is_file() and dm.points_dir(path).is_dir() and pics.is_dir())
+        name = dm.delete_adventure(path)
+        self.assertFalse(path.exists() or dm.points_dir(path).exists() or pics.exists())
+        trash = path.parent / "deleted" / name
+        self.assertTrue((trash / path.name).is_file() and (trash / "points").is_dir() and (trash / "pictures").is_dir())
+        self.assertEqual(self.app.saves(), [])
+        self.assertEqual(dm.deleted_adventures(path.parent)["count"], 1)
+        self.assertEqual(dm.restore_adventure(path.parent, name), path.name)
+        self.assertTrue(path.is_file() and dm.points_dir(path).is_dir() and pics.is_dir())
+        self.assertFalse(trash.exists())
+        self.assertEqual(len(self.app.saves()[0]["points"]), 1)
+        self.assertGreaterEqual(self.app.saves()[0]["pictures"], 1)
+
+    def test_deleted_twice_and_emptied(self):
+        path = self.make_adventure()
+        first = dm.delete_adventure(path)
+        path.write_text(json.dumps(OLD_SAVE))  # an adventure of the same name again
+        second = dm.delete_adventure(path)
+        self.assertNotEqual(first, second)
+        self.assertEqual(dm.deleted_adventures(path.parent)["count"], 2)
+        self.assertEqual(dm.empty_deleted(path.parent), 2)
+        self.assertEqual(dm.deleted_adventures(path.parent), {"count": 0, "mb": 0.0})
+        with self.assertRaises(ValueError):
+            dm.restore_adventure(path.parent, first)
+
+    def test_bad_names(self):
+        for bad in ("", "../x", "a/b", "deleted/../../x"):
+            with self.assertRaises(ValueError):
+                dm.restore_adventure(self.saves, bad)
+        with self.assertRaises(ValueError):
+            dm.delete_adventure(self.saves / "nothing.json")
+
+    def test_restore_merges_a_late_picture(self):
+        path = self.make_adventure()
+        name = dm.delete_adventure(path)
+        late = path.parent / "pictures" / path.stem
+        late.mkdir(parents=True)
+        (late / "scene-late.jpg").write_bytes(b"x")  # finished drawing after the delete
+        dm.restore_adventure(path.parent, name)
+        self.assertTrue((late / "scene-late.jpg").is_file())
+        self.assertGreater(len(list(late.glob("scene-*"))), 1)
+
+
 class TestServer(GameBase):
     def setUp(self):
         super().setUp()
@@ -439,6 +495,24 @@ class TestServer(GameBase):
         self.assertFalse(self.app.pictures.ready())
         self.post("/api/pictures/settings", {"on": True})
         self.assertTrue(self.app.pictures.ready())
+
+    def test_delete_restore_empty(self):
+        self.post("/api/new", {"name": "Wren", "class": "Rogue", "setting": 0})
+        self.post("/api/turn", {"action": "begin", "pictures": False})
+        file = json.loads(self.get("/api/state")[2])["state"]["file"]
+        d = json.loads(self.post("/api/delete", {"file": file}))  # the open adventure: closes it
+        self.assertEqual(d["saves"], [])
+        self.assertEqual(d["deleted"]["count"], 1)
+        self.assertIsNone(self.app.session)
+        r = json.loads(self.post("/api/restore", {"undo": d["undo"]}))
+        self.assertEqual([s["file"] for s in r["saves"]], [file])
+        self.post("/api/delete", {"file": file})
+        e = json.loads(self.post("/api/deleted/empty", {}))
+        self.assertEqual((e["emptied"], e["deleted"]["count"], e["saves"]), (1, 0, []))
+        with self.assertRaises(urllib.error.HTTPError) as err:
+            self.post("/api/delete", {"file": "../web.py"})
+        self.assertEqual(err.exception.code, 400)
+        self.assertTrue((GAME / "web.py").is_file())
 
     def test_poll_waits_then_answers(self):
         t = time.time()

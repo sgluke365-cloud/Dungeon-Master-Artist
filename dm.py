@@ -21,7 +21,7 @@ from __future__ import annotations
 
 # The version of the game. Raise it on every update and add a CHANGELOG.md entry
 # (MAJOR.MINOR.PATCH: fixes -> patch, new features -> minor, breaking changes -> major).
-__version__ = "1.0.2"
+__version__ = "1.1.0"
 
 import argparse
 import copy
@@ -1250,6 +1250,87 @@ def read_point(path: Path, file: str) -> dict:
         raise ValueError("That save point is gone.") from None
     except (ValueError, OSError) as e:
         raise ValueError(f"That save point can't be read ({e}).") from None
+
+
+# --------------------------------------------------------------------------- deleting adventures
+#
+# A deleted adventure isn't destroyed straight away: its save, save points and pictures move to
+# saves/deleted/NAME/, so it can be brought back. Emptying that folder removes them for good.
+
+DELETED = "deleted"
+DELETED_NAME = re.compile(r"[\w.-]{1,120}")
+
+
+def delete_adventure(path: Path) -> str:
+    """Move the adventure saved at saves/NAME.json (with its save points and pictures) to
+    saves/deleted/. Returns the name of its folder there, for restore_adventure()."""
+    if not path.is_file():
+        raise ValueError("That adventure is already gone.")
+    trash = path.parent / DELETED
+    name, n = path.stem, 1
+    while (trash / name).exists():
+        n += 1
+        name = f"{path.stem}-{n}"
+    dest = trash / name
+    dest.mkdir(parents=True)
+    os.replace(path, dest / path.name)
+    if points_dir(path).is_dir():
+        os.replace(points_dir(path), dest / "points")
+    pictures = path.parent / "pictures" / path.stem
+    if pictures.is_dir():
+        os.replace(pictures, dest / "pictures")
+    return name
+
+
+def restore_adventure(save_dir: Path, name: str) -> str:
+    """Bring a deleted adventure back. Returns its save file's name."""
+    src = save_dir / DELETED / str(name or "")
+    if not DELETED_NAME.fullmatch(str(name or "")) or not src.is_dir():
+        raise ValueError("That deleted adventure can't be found.")
+    saves = list(src.glob("*.json"))
+    if len(saves) != 1:
+        raise ValueError("That deleted adventure can't be found.")
+    target = save_dir / saves[0].name
+    pictures = save_dir / "pictures" / target.stem
+    if target.exists() or points_dir(target).exists():
+        raise ValueError("An adventure with that name is already there.")
+    if (src / "points").is_dir():
+        points_dir(target).parent.mkdir(parents=True, exist_ok=True)
+        os.replace(src / "points", points_dir(target))
+    if (src / "pictures").is_dir():
+        if pictures.is_dir():  # a picture finished after it was deleted: put them together
+            for f in (src / "pictures").iterdir():
+                if not (pictures / f.name).exists():
+                    os.replace(f, pictures / f.name)
+            shutil.rmtree(src / "pictures")
+        else:
+            pictures.parent.mkdir(parents=True, exist_ok=True)
+            os.replace(src / "pictures", pictures)
+    os.replace(saves[0], target)
+    try:
+        src.rmdir()
+    except OSError:
+        pass
+    return target.name
+
+
+def deleted_adventures(save_dir: Path) -> dict:
+    """How many deleted adventures are waiting in saves/deleted/, and the space they take."""
+    trash = save_dir / DELETED
+    if not trash.is_dir():
+        return {"count": 0, "mb": 0.0}
+    folders = [d for d in trash.iterdir() if d.is_dir()]
+    size = sum(f.stat().st_size for d in folders for f in d.rglob("*") if f.is_file())
+    return {"count": len(folders), "mb": round(size / 1_000_000, 1)}
+
+
+def empty_deleted(save_dir: Path) -> int:
+    """Remove the deleted adventures for good. Returns how many there were."""
+    count = deleted_adventures(save_dir)["count"]
+    trash = save_dir / DELETED
+    if trash.is_dir():
+        shutil.rmtree(trash)
+    return count
 
 
 # --------------------------------------------------------------------------- the game
@@ -2569,30 +2650,39 @@ def new_game(save_dir: Path) -> Tuple[dict, Path]:
 
 
 def choose_game(save_dir: Path, force_new: bool) -> Tuple[dict, Path]:
-    saves = sorted(save_dir.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True) \
-        if save_dir.exists() else []
-    if not saves or force_new:
-        return new_game(save_dir)
-    print(paint("\n  Saved adventures:", BOLD))
-    loaded = []
-    for p in saves[:9]:
-        try:
-            g = json.loads(p.read_text(encoding="utf-8"))
-            c = g["character"]
-            label = (f"{c['name']} the {c['class']}, level {c['level']}"
-                     + (f", {g['location']}" if g.get("location") else ""))
-            when = g.get("saved", "")[:16].replace("T", " ")
-            loaded.append((g, p))
-            print(f"  {len(loaded)}) {label}  " + paint(when, DIM))
-        except (ValueError, KeyError, OSError):
+    while True:
+        saves = sorted(save_dir.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True) \
+            if save_dir.exists() else []
+        if not saves or force_new:
+            return new_game(save_dir)
+        print(paint("\n  Saved adventures:", BOLD))
+        loaded = []
+        for p in saves[:9]:
+            try:
+                g = json.loads(p.read_text(encoding="utf-8"))
+                c = g["character"]
+                label = (f"{c['name']} the {c['class']}, level {c['level']}"
+                         + (f", {g['location']}" if g.get("location") else ""))
+                when = g.get("saved", "")[:16].replace("T", " ")
+                loaded.append((g, p, label))
+                print(f"  {len(loaded)}) {label}  " + paint(when, DIM))
+            except (ValueError, KeyError, OSError):
+                continue
+        print("  n) New adventure")
+        print(paint("  d and a number, like d1) delete that adventure (it goes to saves/deleted, so it "
+                    "can be brought back)", DIM))
+        pick = ask("  > ", "1").lower().replace(" ", "")
+        if pick.isdigit() and 1 <= int(pick) <= len(loaded):
+            game, path, _ = loaded[int(pick) - 1]
+            game.setdefault("pending", [])
+            return game, path
+        if pick.startswith("d") and pick[1:].isdigit() and 1 <= int(pick[1:]) <= len(loaded):
+            _, path, label = loaded[int(pick[1:]) - 1]
+            if ask(f"  Delete {label}, with its save points and pictures? [y/N] ", "n").lower().startswith("y"):
+                delete_adventure(path)
+                print(paint(f"  Deleted. It's in {save_dir / DELETED} if you want it back.", DIM))
             continue
-    print("  n) New adventure")
-    pick = ask("  > ", "1")
-    if pick.isdigit() and 1 <= int(pick) <= len(loaded):
-        game, path = loaded[int(pick) - 1]
-        game.setdefault("pending", [])
-        return game, path
-    return new_game(save_dir)
+        return new_game(save_dir)
 
 
 def main() -> None:

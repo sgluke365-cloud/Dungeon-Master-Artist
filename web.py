@@ -334,8 +334,10 @@ class App:
                 g = json.loads(p.read_text(encoding="utf-8"))
                 c = g["character"]
                 pic = next((e["pic"] for e in reversed(g.get("log", [])) if e.get("pic")), "")
+                pics = self.save_dir / "pictures" / p.stem
                 out.append({"file": p.name, "name": c["name"], "class": c["class"],
                             "picture": f"/pictures/{p.stem}/{pic}" if pic else "",
+                            "pictures": len(list(pics.glob("scene-*"))) if pics.is_dir() else 0,
                             "level": c["level"], "location": g.get("location", ""),
                             "when": g.get("saved", "")[:16].replace("T", " "),
                             "points": dm.list_points(p),
@@ -570,6 +572,7 @@ class Handler(BaseHTTPRequestHandler):
                               voices=[[v, dm.voice_label(v)] for v in sorted(dm.ALL_VOICES)]),
                 "ears": app.ears.status(),
                 "pictures": app.pictures.status(),
+                "deleted": dm.deleted_adventures(app.save_dir),
             })
         elif path == "/api/state":
             self._send_json({"state": app.view()})
@@ -627,13 +630,28 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("No adventure is open.")
                 name, kept = app.session.go_back(str(body.get("file", "")))
                 self._send_json({"state": app.view(), "name": name, "kept": kept})
+            elif path == "/api/delete":
+                target = app.save_path(str(body.get("file", "")))
+                if app.session is not None and app.session.path == target:
+                    app.session = None  # deleting the open adventure closes it
+                undo = dm.delete_adventure(target)
+                self._send_json({"saves": app.saves(), "undo": undo,
+                                 "deleted": dm.deleted_adventures(app.save_dir)})
+            elif path == "/api/restore":
+                file = dm.restore_adventure(app.save_dir, str(body.get("undo", "")))
+                self._send_json({"saves": app.saves(), "file": file,
+                                 "deleted": dm.deleted_adventures(app.save_dir)})
+            elif path == "/api/deleted/empty":
+                count = dm.empty_deleted(app.save_dir)
+                self._send_json({"saves": app.saves(), "emptied": count,
+                                 "deleted": dm.deleted_adventures(app.save_dir)})
             elif path == "/api/point/delete":
                 where = app.save_path(str(body["save"])) if body.get("save") else \
                     app.session.path if app.session else None
                 if where is None:
                     raise ValueError("No adventure is open.")
                 dm.delete_point(where, str(body.get("file", "")))
-                self._send_json({"points": dm.list_points(where)})
+                self._send_json({"points": dm.list_points(where), "saves": app.saves()})
             elif path in ("/api/story/wrap", "/api/story/continue"):
                 if app.session is None:
                     raise ValueError("No adventure is open.")
@@ -672,7 +690,7 @@ class Handler(BaseHTTPRequestHandler):
                 if app.session:
                     app.session.save()
                 app.session = None
-                self._send_json({"saves": app.saves()})
+                self._send_json({"saves": app.saves(), "deleted": dm.deleted_adventures(app.save_dir)})
             else:
                 self._send_json({"error": "Not found."}, 404)
         except (ValueError, KeyError, OSError) as e:

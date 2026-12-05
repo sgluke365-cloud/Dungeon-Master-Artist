@@ -8,6 +8,14 @@ Versions are MAJOR.MINOR.PATCH. PATCH is for bug fixes and small tweaks. MINOR a
 
 To see which version you have, run `python3 dm.py --version`.
 
+## [1.1.0] - 2026-12-06
+
+### Added
+- Delete an adventure: click **Delete** under it on the title screen and confirm. Its save, save points and pictures go together. They move to `saves/deleted/`, and the message that follows has an **Undo** button to bring it straight back.
+- **Remove for good** under the list empties `saves/deleted/` to free the space (it asks first).
+- Save points can be deleted from the title screen too (the × next to each one), not only from the Save menu in the game.
+- In Terminal, the list of saved adventures takes `d` and a number (like `d2`) to delete one.
+
 ## [1.0.2] - 2026-12-05
 
 ### Fixed

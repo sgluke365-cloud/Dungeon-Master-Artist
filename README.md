@@ -78,9 +78,17 @@ The game saves itself after every turn, so **Continue a tale** on the title scre
 - Click **Save** under the text box, give the save point a name (or keep the suggested one, like "Mill Gate, turn 12") and press **Enter**.
 - To go back, click **Save** and choose **Go back** next to a save point. On the title screen, click **N save points** under an adventure to see its save points.
 - Going back never loses anything: where you were becomes a save point too, marked *automatic*, so you can return to it.
-- Click **×** next to a save point to delete it.
+- Click **×** next to a save point to delete it, in the game or on the title screen. It asks first.
 
 Save points are kept in `saves/points/`, one folder per adventure.
+
+### Deleting an adventure
+
+On the title screen, click **Delete** under an adventure and confirm. Its save, save points and pictures all go together.
+
+- A deleted adventure isn't gone yet: it's moved to `saves/deleted/`. Click **Undo** in the message that appears to bring it straight back. Later, move its folder from `saves/deleted/` back by hand if you need it.
+- To free the space for good, click **Remove for good** under the list ("N deleted adventures kept in saves/deleted"). That can't be undone.
+- In Terminal, type `d` and the adventure's number in the list (like `d2`) when the game starts.
 
 ## Pictures
 
@@ -195,7 +203,7 @@ Type what your character does or says: `I search the altar` or `"Who sent you?"`
 
 Press **Ctrl+C** while the DM is talking to stop that reply.
 
-Saved games and save points live in `saves/` and work in both versions.
+Saved games and save points live in `saves/` and work in both versions. When the game starts, the list of saved adventures also takes `d` and a number (like `d2`) to delete one; it goes to `saves/deleted/`.
 
 ## Choosing a model
 

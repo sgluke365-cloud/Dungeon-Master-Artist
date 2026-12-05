@@ -1,0 +1,15 @@
+# Your saved games (and their pictures) stay out of the version history, so switching versions never touches them.
+saves/
+*.tmp
+__pycache__/
+*.pyc
+.DS_Store
+
+# Narration: its own Python and the Kokoro model (hundreds of MB), set up by setup-voice.sh.
+voice/
+voice
+
+# Pictures drawn by Set up Cloudflare and its demo, and the "ask me later" note.
+test-pictures/
+demo-pictures/
+.pictures-later

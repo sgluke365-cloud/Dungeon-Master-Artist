@@ -340,7 +340,7 @@ class TestServer(GameBase):
 
     def test_hello_turn_poll_and_files(self):
         hello = json.loads(self.get("/api/hello")[2])
-        self.assertEqual(hello["game"], "Illustrated Dungeon Master")
+        self.assertEqual(hello["game"], "Dungeon Master Artist")
         self.assertTrue(hello["pictures"]["ready"])
         self.assertEqual(hello["version"], dm.__version__)
         self.post("/api/new", {"name": "Wren", "class": "Rogue", "setting": 0, "looks": "", "style": "ink"})

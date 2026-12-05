@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Illustrated Dungeon Master: a solo tabletop RPG run by an AI model on your own computer,
+"""Dungeon Master Artist: a solo tabletop RPG run by an AI model on your own computer,
 with a picture of every moment.
 
 Needs Python 3.9+ and Ollama (https://ollama.com) with the "dungeon-master" model
@@ -21,7 +21,7 @@ from __future__ import annotations
 
 # The version of the game. Raise it on every update and add a CHANGELOG.md entry
 # (MAJOR.MINOR.PATCH: fixes -> patch, new features -> minor, breaking changes -> major).
-__version__ = "1.0.0"
+__version__ = "1.0.1"
 
 import argparse
 import copy
@@ -2458,7 +2458,7 @@ class Session:
 
 def banner(client: Ollama) -> None:
     print()
-    print(paint("  ⚔  ILLUSTRATED DUNGEON MASTER  ⚔", BOLD, MAGENTA) + paint(f"  v{__version__}", DIM))
+    print(paint("  ⚔  DUNGEON MASTER ARTIST  ⚔", BOLD, MAGENTA) + paint(f"  v{__version__}", DIM))
     print(paint(f"  model: {client.model}, running on this computer", DIM))
     print(paint("  tip: python3 dm.py --web plays it in your browser, with pictures, scenery and dice", DIM))
 
@@ -2562,7 +2562,7 @@ def main() -> None:
     parser.add_argument("--ctx", type=int, default=8192,
                         help="context window in tokens (default 8192; try 16384 with 24 GB+ of memory)")
     parser.add_argument("--version", action="version",
-                        version=f"Illustrated Dungeon Master {__version__}")
+                        version=f"Dungeon Master Artist {__version__}")
     parser.add_argument("--new", action="store_true", help="start a new adventure straight away")
     parser.add_argument("--saves", default=str(here / "saves"), help="folder for saved games")
     parser.add_argument("--web", action="store_true",

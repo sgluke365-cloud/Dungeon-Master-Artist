@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Make a new release of the Illustrated Dungeon Master.
+# Make a new release of Dungeon Master Artist.
 #
 #   1. Raise __version__ in dm.py
 #   2. Add a "## [X.Y.Z] - YYYY-MM-DD" entry at the top of CHANGELOG.md
 #   3. Run ./release.sh
 #
 # It checks both, commits everything, tags vX.Y.Z, and writes
-# illustrated-dungeon-master-vX.Y.Z.zip next to this folder (in ../releases/ if there is one). Saved games and their pictures,
+# dungeon-master-artist-vX.Y.Z.zip next to this folder (in ../releases/ if there is one). Saved games and their pictures,
 # the voice models (voice/) and test pictures are not included.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -40,7 +40,7 @@ NOTES="$(awk -v v="$VERSION" '
 
 # Use your git name if you have one set up, otherwise a neutral one.
 WHO=()
-git config user.name >/dev/null || WHO+=(-c user.name="Illustrated Dungeon Master")
+git config user.name >/dev/null || WHO+=(-c user.name="Dungeon Master Artist")
 git config user.email >/dev/null || WHO+=(-c user.email="local-dm@localhost")
 
 git add -A
@@ -48,11 +48,11 @@ MESSAGE="Release $TAG"$'\n\n'"$NOTES"
 [[ -n "${RELEASE_TRAILERS:-}" ]] && MESSAGE+=$'\n\n'"$RELEASE_TRAILERS"
 # ${WHO[@]+...} keeps the bash that ships with macOS (3.2) happy when WHO is empty.
 git ${WHO[@]+"${WHO[@]}"} commit -q --allow-empty -m "$MESSAGE"
-git ${WHO[@]+"${WHO[@]}"} tag -a "$TAG" -m "Illustrated Dungeon Master $VERSION"
+git ${WHO[@]+"${WHO[@]}"} tag -a "$TAG" -m "Dungeon Master Artist $VERSION"
 
 ZIP_DIR="$(dirname "$GAME_DIR")"
 [[ -d "$ZIP_DIR/releases" ]] && ZIP_DIR="$ZIP_DIR/releases"  # game/ and releases/ side by side
-ZIP="$ZIP_DIR/illustrated-dungeon-master-$TAG.zip"
+ZIP="$ZIP_DIR/dungeon-master-artist-$TAG.zip"
 rm -f "$ZIP"
 (cd .. && zip -qr "$ZIP" "$FOLDER" -x "$FOLDER/saves/*" "$FOLDER/voice" "$FOLDER/voice/*" "$FOLDER/test-pictures/*" "$FOLDER/demo-pictures/*" "$FOLDER/.pictures-later" "*/__pycache__/*" "*.pyc" "*.tmp" "*.DS_Store")
 

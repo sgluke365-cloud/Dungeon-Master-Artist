@@ -14,7 +14,7 @@ Standard library only, Python 3.9+.
     python3 storypictures.py forget     remove the saved token from this Mac
     python3 storypictures.py --version
 
-The Illustrated Dungeon Master imports this file and calls draw(). See README.md, "How the pictures work".
+Dungeon Master Artist imports this file and calls draw(). See README.md, "How the pictures work".
 """
 from __future__ import annotations
 

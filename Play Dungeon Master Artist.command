@@ -1,5 +1,5 @@
 #!/bin/bash
-# Illustrated Dungeon Master: double-click this file to play.
+# Dungeon Master Artist: double-click this file to play.
 #
 # It starts Ollama if it isn't running, builds the AI model the first time, offers to set up
 # the pictures (Cloudflare) and narration once, and opens the game in your browser. To stop, click Quit in the game,
@@ -10,7 +10,7 @@
 cd "$(dirname "$0")" || exit 1
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH:/Applications/Ollama.app/Contents/Resources:$HOME/Applications/Ollama.app/Contents/Resources"
 
-PORT="${ILLUSTRATED_DM_PORT:-8766}"  # not 8765, so Local Dungeon Master can run alongside
+PORT="${DM_ARTIST_PORT:-8766}"  # not 8765, so Local Dungeon Master can run alongside
 OLLAMA_URL="${OLLAMA_HOST:-127.0.0.1:11434}"
 case "$OLLAMA_URL" in
   http://*|https://*) ;;
@@ -30,14 +30,14 @@ fetch() { curl -s --noproxy '*' -m "${2:-3}" "$1" 2>/dev/null; }
 ollama_up() { fetch "$OLLAMA_URL/api/tags" >/dev/null; }
 has_model() { fetch "$OLLAMA_URL/api/tags" 5 | grep -Eq '"name": *"dungeon-master(:|")'; }
 
-printf '\033]0;Illustrated Dungeon Master\007'  # window title
+printf '\033]0;Dungeon Master Artist\007'  # window title
 clear 2>/dev/null
 echo
-say "⚔  ILLUSTRATED DUNGEON MASTER  ⚔"
+say "⚔  DUNGEON MASTER ARTIST  ⚔"
 echo
 
 # Already running? Then just open it, so two copies never write the same save.
-if fetch "http://127.0.0.1:$PORT/api/hello" | grep -q 'Illustrated Dungeon Master'; then
+if fetch "http://127.0.0.1:$PORT/api/hello" | grep -q 'Dungeon Master Artist'; then
   open "http://127.0.0.1:$PORT/"
   finish "The game is already running, so I opened it in your browser."
 fi

@@ -1,12 +1,21 @@
 # Changelog
 
-Every version of the Illustrated Dungeon Master, newest first.
+Every version of Dungeon Master Artist, newest first. (Version 1.0.0 was called Illustrated Dungeon Master.)
 
 This game started from Local Dungeon Master 1.7.0 (5 December 2026) and has its own version numbers from 1.0.0. Local Dungeon Master's own history is in its folder and on GitHub (sgluke365-cloud/Dungeon-Master-AI).
 
 Versions are MAJOR.MINOR.PATCH. PATCH is for bug fixes and small tweaks. MINOR adds features, and your saves keep working. MAJOR means something works differently (such as the save format, or how you start the game), and the notes say what to do.
 
 To see which version you have, run `python3 dm.py --version`.
+
+## [1.0.1] - 2026-12-05
+
+### Changed
+- New name: **Dungeon Master Artist** (it was Illustrated Dungeon Master), to match its GitHub repository, sgluke365-cloud/Dungeon-Master-Artist.
+- Double-click **Play Dungeon Master Artist** to play (it was Play Illustrated Dungeon Master). Your saves, pictures and Cloudflare setup are unchanged.
+- On your Mac the game is now in `AI PROJECTS/Dungeon Master Artist` (`game/` and `releases/`).
+- Release zips are now `dungeon-master-artist-vX.Y.Z.zip`.
+- The port setting for the launcher is now `DM_ARTIST_PORT` (still 8766).
 
 ## [1.0.0] - 2026-12-05
 

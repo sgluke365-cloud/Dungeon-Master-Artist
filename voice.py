@@ -1,4 +1,4 @@
-"""Narration worker for the Illustrated Dungeon Master: turns text into speech with Kokoro.
+"""Narration worker for Dungeon Master Artist: turns text into speech with Kokoro.
 
 web.py starts this with the narration Python (voice/env), which setup-voice.sh creates,
 because Kokoro needs Python 3.10 or newer and its own packages. You don't run it yourself,

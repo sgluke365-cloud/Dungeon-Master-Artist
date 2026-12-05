@@ -1,4 +1,4 @@
-"""The browser screen for the Illustrated Dungeon Master.
+"""The browser screen for Dungeon Master Artist.
 
 Start it with:   python3 dm.py --web
 
@@ -184,7 +184,7 @@ class EarsWorker(Worker):
 PICTURE_FILE = re.compile(r"/pictures/([\w.-]+)/([\w.-]+\.(jpg|png|webp))")
 IMAGE_TYPES = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp"}
 STYLES_WITHOUT = [["storybook", "Painted storybook"]]
-GAME_NAME = "Illustrated Dungeon Master"
+GAME_NAME = "Dungeon Master Artist"
 
 
 def load_story_pictures():
@@ -770,7 +770,7 @@ def serve(client: dm.Ollama, save_dir: Path, port: int = 8766, open_browser: boo
     Handler.port = httpd.server_address[1]
     Handler.httpd = httpd
     url = f"http://127.0.0.1:{Handler.port}/"
-    print(dm.paint("\n  ⚔  ILLUSTRATED DUNGEON MASTER  ⚔", dm.BOLD, dm.MAGENTA)
+    print(dm.paint("\n  ⚔  DUNGEON MASTER ARTIST  ⚔", dm.BOLD, dm.MAGENTA)
           + dm.paint(f"  v{dm.__version__}", dm.DIM))
     print(f"  Your game is at  {dm.paint(url, dm.CYAN, dm.BOLD)}")
     print(dm.paint("  Only this computer can open it. To stop, click Quit in the game or press Ctrl+C here.", dm.DIM))

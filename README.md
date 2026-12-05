@@ -1,10 +1,10 @@
-# Illustrated Dungeon Master
+# Dungeon Master Artist
 
 A solo tabletop RPG run by an AI Dungeon Master on your own Mac, with **a picture of every moment**, drawn while the DM narrates. The people and places you meet look the same in every picture.
 
 The story is told by a model on your Mac (Ollama), as in Local Dungeon Master. Only the pictures are made online, by Cloudflare's free tier (about 100 pictures a day at no cost). Without them the game still plays, with its silhouette scenes.
 
-On your Mac it lives in `AI PROJECTS/Illustrated Dungeon Master AI`: the game in `game/` (play from here; your saves and pictures stay in it) and every version's zip in `releases/`.
+On your Mac it lives in `AI PROJECTS/Dungeon Master Artist`: the game in `game/` (play from here; your saves and pictures stay in it) and every version's zip in `releases/`.
 
 This is a separate game from **Local Dungeon Master**, with its own versions (it started at 1.0.0 from Local Dungeon Master 1.7.0). The two can be installed and run side by side: this one uses http://127.0.0.1:8766, the other 8765.
 
@@ -23,7 +23,7 @@ You can play it two ways:
    ```
    This checks how much memory your Mac has, downloads a suitable model (about 3 to 18 GB), and builds the `dungeon-master` model.
 3. For the pictures: make a free Cloudflare account and double-click **Set up Cloudflare** (see [Pictures](#pictures) below). You can skip this and add it later.
-4. Play: double-click **Play Illustrated Dungeon Master** in this folder. It opens the game in your browser.
+4. Play: double-click **Play Dungeon Master Artist** in this folder. It opens the game in your browser.
 
    Or from Terminal:
    ```bash
@@ -33,11 +33,11 @@ You can play it two ways:
 
 ## Double-click to play
 
-**Play Illustrated Dungeon Master** (`Play Illustrated Dungeon Master.command`) does everything for you. It starts Ollama if it isn't running, builds the AI model the first time (it asks first, because that's a big download), offers once to connect the pictures to Cloudflare, and opens the game in your browser. A small Terminal window opens alongside to show what's happening. Leave it open while you play.
+**Play Dungeon Master Artist** (`Play Dungeon Master Artist.command`) does everything for you. It starts Ollama if it isn't running, builds the AI model the first time (it asks first, because that's a big download), offers once to connect the pictures to Cloudflare, and opens the game in your browser. A small Terminal window opens alongside to show what's happening. Leave it open while you play.
 
 To stop, click **Quit** in the game. Closing the Terminal window also stops it, and the game saves after every turn either way.
 
-**The first time only**, macOS blocks it because it came from a download. Click **Done**, then open **System Settings → Privacy & Security**, scroll down to Security, click **Open Anyway** next to "Play Illustrated Dungeon Master" (and the same for "Set up Cloudflare"), and enter your login password. After that it opens with a double-click.
+**The first time only**, macOS blocks it because it came from a download. Click **Done**, then open **System Settings → Privacy & Security**, scroll down to Security, click **Open Anyway** next to "Play Dungeon Master Artist" (and the same for "Set up Cloudflare"), and enter your login password. After that it opens with a double-click.
 
 For a shortcut, hold **Option+Command** and drag the file to your Desktop. That makes an alias you can double-click from there.
 
@@ -45,7 +45,7 @@ Needs Python 3.9+ (already on your Mac if you have the Xcode Command Line Tools)
 
 ## Playing in the browser
 
-Double-click **Play Illustrated Dungeon Master**, or run `python3 dm.py --web`. Either starts a small server and opens http://127.0.0.1:8766 in your browser. Only your Mac can open it. Leave the Terminal window open while you play. To stop, click **Quit**, or press **Ctrl+C** in Terminal.
+Double-click **Play Dungeon Master Artist**, or run `python3 dm.py --web`. Either starts a small server and opens http://127.0.0.1:8766 in your browser. Only your Mac can open it. Leave the Terminal window open while you play. To stop, click **Quit**, or press **Ctrl+C** in Terminal.
 
 - Type what your character does and press **Enter**.
 - When the DM calls for a roll, a **Roll the dice** bar appears. Press **Enter** or click it.
@@ -143,7 +143,7 @@ The Dungeon Master can read the story aloud, and listen when you say what you do
 
 The Dungeon Master can read the story aloud using [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), a natural-sounding voice model that runs on your Mac. Each character who speaks gets their own voice, and keeps it for the whole story.
 
-**Setting it up (once):** if Local Dungeon Master is in `AI PROJECTS/local-dm` or `AI PROJECTS/Dungeon Master AI/game` with its voice set up, **Play Illustrated Dungeon Master** shares that voice (a link called `voice`), so nothing is downloaded twice. Otherwise the first time you double-click it, it asks whether to set up the voice. Or run this from the game folder:
+**Setting it up (once):** if Local Dungeon Master is in `AI PROJECTS/local-dm` or `AI PROJECTS/Dungeon Master AI/game` with its voice set up, **Play Dungeon Master Artist** shares that voice (a link called `voice`), so nothing is downloaded twice. Otherwise the first time you double-click it, it asks whether to set up the voice. Or run this from the game folder:
 ```bash
 ./setup-voice.sh              # narration and listening
 ./setup-voice.sh narration    # only narration
@@ -227,7 +227,7 @@ The DM controls the game with hidden tags: `[HP -5]`, `[ITEM + Silver dagger]`, 
 
 Run `python3 dm.py --version` to see which version you have. It also shows when the game starts, and under the title in the browser. `CHANGELOG.md` lists what changed in each version.
 
-Each release comes as `illustrated-dungeon-master-vX.Y.Z.zip`. Keep the old zips if you might want to go back. The folder also has a git history with a tag per version:
+Each release comes as `dungeon-master-artist-vX.Y.Z.zip`. Keep the old zips if you might want to go back. The folder also has a git history with a tag per version:
 
 ```bash
 git tag                 # list the versions

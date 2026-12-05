@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Illustrated Dungeon Master</title>
+<title>Dungeon Master Artist</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%22-60 -60 120 120%22%3E%3Cpolygon points=%220,-52 45,-26 45,26 0,52 -45,26 -45,-26%22 fill=%22%2313110e%22 stroke=%22%23e4aa5a%22 stroke-width=%227%22/%3E%3Cpolygon points=%220,-29 25,14.5 -25,14.5%22 fill=%22none%22 stroke=%22%23e4aa5a%22 stroke-width=%226%22/%3E%3C/svg%3E">
 <style>
 :root{
@@ -562,7 +562,7 @@ textarea.field{resize:vertical;min-height:70px;font-size:15.5px;line-height:1.45
 <div id="title" class="overlay" hidden>
   <div id="titlebg"></div>
   <div class="card" id="home">
-    <h1>Illustrated <span>Dungeon</span> Master</h1>
+    <h1>Dungeon Master <span>Artist</span></h1>
     <p class="sub">A story told by a model on your own machine, and painted as it unfolds.</p>
     <div class="ver" id="ver"></div>
     <div id="homebody"></div>
@@ -2351,7 +2351,7 @@ async function quitGame() {
   catch (e) { if (/speaking/.test(e.message)) return toast(e.message); }  // otherwise it's already closed
   BUSY = true; STATE = null;
   showTitle("home");
-  $("#homebody").innerHTML = `<h2>The game is closed</h2><p class="muted" style="font-size:16px;line-height:1.55">Your adventure is saved. To play again, double-click <b>Play Illustrated Dungeon Master</b> in the game folder.</p>`;
+  $("#homebody").innerHTML = `<h2>The game is closed</h2><p class="muted" style="font-size:16px;line-height:1.55">Your adventure is saved. To play again, double-click <b>Play Dungeon Master Artist</b> in the game folder.</p>`;
 }
 $("#leave").onclick = async () => { if (BUSY) return; Voice.stop(); closePanels(); $("#ending").hidden = true; try { const d = await api("/api/leave", {}); HELLO.saves = d.saves; HELLO.state = null; STATE = null; showTitle("home"); renderHome(); } catch (e) { toast(e.message); } };
 $("#reroll").onclick = rerollStats;

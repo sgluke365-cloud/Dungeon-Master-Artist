@@ -1,5 +1,5 @@
 #!/bin/bash
-# Illustrated Dungeon Master: double-click this file to connect the pictures to Cloudflare.
+# Dungeon Master Artist: double-click this file to connect the pictures to Cloudflare.
 #
 # It asks for your Cloudflare Account ID and a Workers AI API token, checks them with a small
 # test picture, and saves them on this Mac only (in ~/.config/story-pictures, readable only by you).

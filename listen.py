@@ -1,4 +1,4 @@
-"""Listening worker for the Illustrated Dungeon Master: turns the player's speech into text, on this computer.
+"""Listening worker for Dungeon Master Artist: turns the player's speech into text, on this computer.
 
 It uses NVIDIA's Parakeet TDT 0.6B v2 model through sherpa-onnx. web.py starts it with the
 voice Python (voice/env), which setup-voice.sh creates. You don't run it yourself, except to test it:

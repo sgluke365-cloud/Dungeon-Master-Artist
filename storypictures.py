@@ -40,7 +40,7 @@ import time
 import urllib.error
 import urllib.request
 import uuid
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
@@ -607,8 +607,42 @@ def draw_reference(client: Cloudflare, book: dict, kind: str, name: str, folder:
     return {"ref": file, "ref_look": entry.get("look", ""), "ref_style": book.get("style") or DEFAULT_STYLE}
 
 
+class References:
+    """Reference pictures being drawn (or drawn) in this run, shared by prepare() and draw(), so one
+    started early, when the story first describes someone, is never drawn twice."""
+
+    def __init__(self, workers: int = 4):
+        self.lock = threading.Lock()
+        self.futures: Dict[tuple, Future] = {}
+        self.pool = ThreadPoolExecutor(max_workers=workers)
+
+    def start(self, client: Cloudflare, book: dict, kind: str, name: str, folder: Path) -> Future:
+        entry = book[kind][name]
+        key = (str(Path(folder)), kind, name.lower(), entry.get("look", ""),
+               book.get("style") or DEFAULT_STYLE, entry.get("ref", ""))
+        with self.lock:
+            fut = self.futures.get(key)
+            if fut is None or (fut.done() and fut.exception() is not None):  # failed: try again
+                snapshot = json.loads(json.dumps(book))
+                fut = self.pool.submit(draw_reference, client, snapshot, kind, name, Path(folder))
+                self.futures[key] = fut
+            if len(self.futures) > 300:  # forget old finished ones
+                self.futures = {k: f for k, f in self.futures.items() if not f.done() or k == key}
+        return fut
+
+
+def prepare(book: dict, kind: str, name: str, folder: Path, refs: References,
+            client: Optional[Cloudflare] = None) -> Optional[Future]:
+    """Start drawing someone's (or somewhere's) reference picture now, as soon as the story describes
+    them, so the scene asked for a moment later waits less. None if it's drawn already."""
+    k = find(book.get(kind, {}), name)
+    if k is None or not book[kind][k].get("look") or ref_is_current(book, book[kind][k], Path(folder)):
+        return None
+    return refs.start(client or Cloudflare.from_settings(), book, kind, k, Path(folder))
+
+
 def draw(book: dict, request: dict, folder: Path, client: Optional[Cloudflare] = None,
-         on_step: Optional[Callable[[str], None]] = None) -> dict:
+         on_step: Optional[Callable[[str], None]] = None, refs: Optional[References] = None) -> dict:
     """Draw one scene of a story.
 
     book:    the story's look book (not changed; the reference pictures drawn are returned).
@@ -650,16 +684,18 @@ def draw(book: dict, request: dict, folder: Path, client: Optional[Cloudflare] =
             names = [n for _, n in todo]
             listed = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
             on_step(f"Painting {listed} for the first time")
-        with ThreadPoolExecutor(max_workers=len(todo)) as pool:
-            futures = [(k, n, pool.submit(draw_reference, client, book, k, n, folder)) for k, n in todo]
-            failed: List[PictureError] = []
-            for kind, name, fut in futures:
-                try:
-                    fields = fut.result()
-                    new_refs[kind][name] = fields
-                    book[kind][name].update(fields)
-                except PictureError as e:
-                    failed.append(e)  # an old reference, if any, is used; otherwise words
+        shared = refs or References(max(1, len(todo)))  # a reference already on its way is waited for
+        futures = [(k, n, shared.start(client, book, k, n, folder)) for k, n in todo]
+        failed: List[PictureError] = []
+        for kind, name, fut in futures:
+            try:
+                fields = fut.result()
+                new_refs[kind][name] = fields
+                book[kind][name].update(fields)
+            except PictureError as e:
+                failed.append(e)  # an old reference, if any, is used; otherwise words
+        if refs is None:
+            shared.pool.shutdown(wait=False)
         if failed and len(failed) == len(todo):
             raise failed[0]  # nothing worked (no connection, token, daily limit): the scene won't either
 

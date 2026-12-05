@@ -312,6 +312,66 @@ class TestPictures(GameBase):
         self.assertNotIn("LOOK", s.g["log"][-1]["s"])
 
 
+class TestEarlyPortraitsAndPlaces(GameBase):
+    def test_described_place_is_a_place(self):
+        self.ollama.extra = [("square", "[LOCATION Oakhaven Village] [SCENE town day] "
+                              "[LOOK Village Square: cobblestone paving, timber-framed houses, hanging flower "
+                              "baskets, central fountain] [LOOK Bram: wiry old man, bald, leather apron] "
+                              "[SHOT wide: {name} stands in the village square beside Bram]\nThe square is busy.")]
+        self.new_game()
+        self.turn("say", "I walk to the square")
+        s = self.settle()
+        self.assertIn("Village Square", s.g["looks"]["places"])
+        self.assertNotIn("Village Square", s.g["looks"]["people"])
+        self.assertIn("Bram", s.g["looks"]["people"])
+
+    def test_place_filed_as_a_person_by_1_0_0_is_moved(self):
+        game = dict(OLD_SAVE, looks={"style": "storybook", "places": {}, "people": {
+            "Luke": {"look": "athletic man", "player": True, "ref": "person-luke.jpg"},
+            "Village Square": {"look": "cobblestone paving, timber-framed houses, central fountain",
+                               "ref": "person-village-square.jpg", "ref_look": "x"},
+            "Hobb": {"look": "stout old man, grey beard"}}})
+        self.saves.mkdir(parents=True)
+        (self.saves / "luke.json").write_text(json.dumps(game))
+        self.app.load("luke.json")
+        looks = self.app.session.g["looks"]
+        self.assertEqual(looks["places"]["Village Square"], {"look": "cobblestone paving, timber-framed houses, central fountain"})
+        self.assertEqual(set(looks["people"]), {"Luke", "Hobb"})
+
+    def test_portrait_starts_when_described(self):
+        self.ollama.delay = 0.06
+        long_story = " ".join(["The fire crackles and the rain keeps on."] * 12)
+        self.ollama.extra = [("stranger", "[LOOK Hobb: stout old innkeeper, bald, grey beard, stained apron]\n"
+                              + long_story + " [SHOT close: Hobb leans toward {name}]")]
+        self.new_game()
+        self.turn("begin")
+        self.settle()
+        CLOUD.requests.clear()
+        start = time.time()
+        self.turn("say", "I greet the stranger")
+        reply_end = time.time()
+        s = self.settle()
+        portraits = [r for r in CLOUD.requests if r["fields"]["width"] == "400"]
+        self.assertEqual(len(portraits), 1)  # started early, drawn once, used by the scene
+        self.assertLess(portraits[0]["time"] - start, (reply_end - start) / 2)
+        scene = self.scene_requests()[-1]
+        self.assertEqual(len(scene["images"]), 3)  # tavern, Hobb, Wren
+        self.assertTrue(s.g["looks"]["people"]["Hobb"].get("ref"))
+
+    def test_heros_portrait_starts_when_created(self):
+        self.ollama.delay = 0.05
+        self.new_game(looks="young woman, short copper hair, green hooded cloak")
+        end = time.time() + 5
+        while time.time() < end and not CLOUD.requests:
+            time.sleep(0.05)
+        self.assertEqual(CLOUD.requests[0]["fields"]["width"], "400")  # before the DM says a word
+        self.turn("begin")
+        s = self.settle()
+        wren = [r for r in CLOUD.requests if r["fields"]["width"] == "400" and "of Wren" in r["fields"]["prompt"]]
+        self.assertEqual(len(wren), 1)
+        self.assertTrue(s.g["looks"]["people"]["Wren"].get("ref"))
+
+
 class TestServer(GameBase):
     def setUp(self):
         super().setUp()

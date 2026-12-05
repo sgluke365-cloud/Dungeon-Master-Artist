@@ -218,6 +218,7 @@ class PictureDesk:
         self.waiting: Optional[dict] = None
         self.done: List[dict] = []
         self.drawing = False
+        self.refs = module.References() if module is not None else None  # started early, shared
 
     def ready(self) -> bool:
         return bool(self.sp is not None and self.enabled and self.sp.is_set_up())
@@ -238,6 +239,15 @@ class PictureDesk:
         event["seq"] = self.seq
         self.events = (self.events + [event])[-40:]
         self.cond.notify_all()
+
+    def prepare(self, req: dict) -> None:
+        """Start one reference picture now (its [LOOK] just arrived). Errors wait for the scene."""
+        if not self.ready():
+            return
+        try:
+            self.sp.prepare(req["book"], req["kind"], req["name"], Path(req["folder"]), self.refs)
+        except Exception:
+            pass
 
     def request(self, req: dict) -> None:
         with self.cond:
@@ -260,7 +270,7 @@ class PictureDesk:
                 with self.cond:
                     self._emit({"kind": "step", "id": req["id"], "save": req["save"], "step": text})
             try:
-                result = self.sp.draw(req["book"], req, Path(req["folder"]), on_step=step)
+                result = self.sp.draw(req["book"], req, Path(req["folder"]), on_step=step, refs=self.refs)
             except Exception as e:  # a picture is extra: say what happened and carry on
                 error = str(e) if isinstance(e, self.sp.PictureError) else f"Drawing it went wrong: {e}"
                 if not isinstance(e, self.sp.PictureError):
@@ -428,6 +438,8 @@ class App:
         self.session = dm.Session(game, self.client, path, quiet_ui())
         self.session.pictures = self.pictures
         self.session.save()
+        if game["looks"]["people"]:  # the hero's own look: start their portrait now
+            self.session.prepare_picture("people", name)
         self.rolled = {}
 
     def save_path(self, file: str) -> Path:

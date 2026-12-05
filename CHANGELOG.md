@@ -8,6 +8,14 @@ Versions are MAJOR.MINOR.PATCH. PATCH is for bug fixes and small tweaks. MINOR a
 
 To see which version you have, run `python3 dm.py --version`.
 
+## [1.0.2] - 2026-12-05
+
+### Fixed
+- A place the DM described with a LOOK tag, like "Village Square", could be taken for a person and get a portrait, so a stranger turned up in scenes. Places are now recognised by their name and description. Adventures from 1.0.0 and 1.0.1 are put right when they open, and the place gets a proper picture of its own.
+
+### Changed
+- Pictures come sooner when someone new appears. Their portrait starts the moment the DM describes them, while it is still writing, instead of when the scene is asked for. Your hero's portrait starts as soon as you begin a new tale, if you wrote how they look. (Measured on the Mac with 1.0.0: about 5 seconds for a scene with people already drawn, about 12.6 seconds for the first scene of a story.)
+
 ## [1.0.1] - 2026-12-05
 
 ### Changed

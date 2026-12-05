@@ -21,7 +21,7 @@ from __future__ import annotations
 
 # The version of the game. Raise it on every update and add a CHANGELOG.md entry
 # (MAJOR.MINOR.PATCH: fixes -> patch, new features -> minor, breaking changes -> major).
-__version__ = "1.0.1"
+__version__ = "1.0.2"
 
 import argparse
 import copy
@@ -1164,6 +1164,20 @@ def starting_looks(name: str, looks: str, style: str = "storybook") -> dict:
     return book
 
 
+# Words that only describe a person or creature. A [LOOK] without any, for a name like
+# "Village Square" or a description of paving and houses, is a place.
+PERSON_LOOK = re.compile(r"\b(man|woman|men|women|boy|girl|child|lad|lass|beard|bearded|hair|haired|"
+                         r"eyes|eyed|face|faced|skin|skinned|wearing|wears|dressed|he|she|his|her|elf|"
+                         r"elven|dwarf|dwarven|halfling|orc|goblin|troll|creature|beast|muscular|wiry|"
+                         r"scarred|robed|cloaked|armou?red)\b", re.I)
+
+
+def looks_like_place(name: str, look: str) -> bool:
+    if PERSON_LOOK.search(look or ""):
+        return False
+    return bool(terrain_of(name, True) or terrain_of(look or "", False))
+
+
 def first_sentences(text: str, words: int = 45) -> str:
     """The start of a reply, for a picture when the DM wrote no [SHOT]."""
     out: List[str] = []
@@ -1279,6 +1293,12 @@ class Session:
         looks.setdefault("people", {})
         looks.setdefault("places", {})
         looks.setdefault("style", "storybook")
+        for name in list(looks["people"]):  # 1.0.0 could file a described place as a person
+            e = looks["people"][name]
+            if (not e.get("player") and not e.get("guessed") and name not in self.g.get("cast", {})
+                    and looks_like_place(name, e.get("look", "")) and not find_name(looks["places"], name)):
+                looks["places"][name] = {"look": e.get("look", "")}  # its portrait was wrong: redrawn
+                del looks["people"][name]
 
     # ---- persistence
 
@@ -1604,7 +1624,9 @@ class Session:
                 elif a == "SCENE":
                     self._stream_scene += " " + b
                 elif a == "LOOK":
-                    self.remember_look(b.lstrip(":= "))  # now, so the picture can use it
+                    stored = self.remember_look(b.lstrip(":= "))  # now, so the picture can use it
+                    if stored and pictures:
+                        self.prepare_picture(*stored)
                 elif a == "SHOT" and pictures:
                     self._shot = b.lstrip(":= ").strip()
                     self.request_picture(self._shot)  # draws while the DM is still writing
@@ -1757,19 +1779,27 @@ class Session:
                   + list(self.g["looks"]["places"]) + list(self.g.get("trail", []))[-30:])
         return find_name({p: 1 for p in places if p}, name) is not None
 
-    def remember_look(self, arg: str) -> None:
+    def remember_look(self, arg: str) -> Optional[Tuple[str, str]]:
         """[LOOK Name: how they look]. The first description is kept for the whole story, unless
-        a later one starts with "now" (a real change: new clothes, a scar)."""
+        a later one starts with "now" (a real change: new clothes, a scar).
+        Returns (kind, name) when a look was stored, so its picture can start straight away."""
         m = re.match(r"\s*([^:]{1,60}?)\s*[:\u2013\u2014]\s*(.+)", arg) or \
             re.match(r"\s*([^:]{1,60}?)\s+-\s+(.+)", arg)
         if not m:
-            return
+            return None
         name = m.group(1).strip(" .\"'*")
         look = " ".join(m.group(2).split()).strip(" .")[:400]
         if not name or not look:
-            return
+            return None
         player = find_name({self.ch["name"]: 1}, name) is not None
-        kind = "places" if not player and self.is_place(name) else "people"
+        known_person = (find_name(self.g["looks"]["people"], name) is not None
+                        or find_name(self.g.get("cast", {}), name) is not None)
+        if player or (known_person and not self.is_place(name)):
+            kind = "people"
+        elif self.is_place(name) or looks_like_place(name, look):
+            kind = "places"
+        else:
+            kind = "people"
         entries = self.g["looks"][kind]
         changed = re.match(r"now\b[\s,:]*", look, re.I)
         if changed:
@@ -1779,12 +1809,25 @@ class Session:
             k = self.ch["name"] if player else name
             entries[k] = {"look": look}
         elif entries[k].get("look") and not entries[k].get("guessed") and not changed:
-            return  # already described: keep the first look, so pictures stay the same
+            return None  # already described: keep the first look, so pictures stay the same
         else:
             entries[k]["look"] = look
             entries[k].pop("guessed", None)
         if player:
             entries[k]["player"] = True
+        return kind, k
+
+    def prepare_picture(self, kind: str, name: str) -> None:
+        """Start drawing a reference picture as soon as its [LOOK] arrives (or the hero is made),
+        so the scene that follows waits less."""
+        if not self.pictures_on() or not hasattr(self.pictures, "prepare"):
+            return
+        book = copy.deepcopy(self.g["looks"])
+        book.pop("asked", None)
+        try:
+            self.pictures.prepare({"folder": str(self.picture_dir()), "book": book, "kind": kind, "name": name})
+        except Exception:
+            pass
 
     def guess_looks(self, book: dict, text: str) -> None:
         """Someone with a voice but no [LOOK]: a rough look from their voice ("old man"), so they
